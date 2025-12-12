@@ -1,82 +1,81 @@
-const fs = require("fs");
-const path = require("path");
+import prisma from "../utils/prismaClient.js";
+import fs from "fs";
+import path from "path";
 
-const dataPath = path.join(__dirname, "../data/todos.json");
+const uploadsDir = path.join(process.cwd(), 'uploads');
 
-exports.getTodos = (req, res) => {
-    const data = fs.readFileSync(dataPath);
-    const todos = JSON.parse(data);
-
-    res.json({
-        message: "List of todos",
-        todos: todos
-    });
-};
-
-exports.addTodo = (req, res) => {
-    const { title } = req.body;
-
-    const data = fs.readFileSync(dataPath);
-    const todos = JSON.parse(data);
-
-    const newTodo = {
-        id: todos.length + 1,
-        title: title,
-        completed: false
-    };
-
-    todos.push(newTodo);
-
-    fs.writeFileSync(dataPath, JSON.stringify(todos, null, 2));
-
-    res.json({
-        message: "Todo added",
-        todo: newTodo
-    });
-};
-
-exports.updateTodo = (req, res) => {
-    const id = parseInt(req.params.id);
-    const { title, completed } = req.body;
-
-    const data = fs.readFileSync(dataPath);
-    const todos = JSON.parse(data);
-
-    const todo = todos.find(t => t.id === id);
-
-    if (!todo) {
-        return res.status(404).json({ message: "Todo not found" });
+export const getTodos = async (req, res) => {
+    try {
+        const todos = await prisma.todo.findMany({
+            orderBy: { createdAt: 'desc' },
+            include: { user: true }
+        });
+        res.json({ message: 'List of todos', todos });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error', error: err.message });
     }
-
-    if (title !== undefined) todo.title = title;
-    if (completed !== undefined) todo.completed = completed;
-
-    fs.writeFileSync(dataPath, JSON.stringify(todos, null, 2));
-
-    res.json({
-        message: "Todo updated",
-        todo: todo
-    });
 };
 
-exports.deleteTodo = (req, res) => {
-    const id = parseInt(req.params.id);
+export const addTodo = async (req, res) => {
+    try {
+        const { title, userId } = req.body;
+        const image = req.file ? req.file.filename : null;
+        const uid = userId ? parseInt(userId) : 1;
 
-    const data = fs.readFileSync(dataPath);
-    const todos = JSON.parse(data);
+        const todo = await prisma.todo.create({
+            data: {
+                title,
+                image,
+                userId: uid
+            }
+        });
 
-    const index = todos.findIndex(t => t.id === id);
-
-    if (index === -1) {
-        return res.status(404).json({ message: "Todo not found" });
+        res.json({ message: 'Todo added', todo });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error', error: err.message });
     }
+};
 
-    const deletedTodo = todos.splice(index, 1);
+export const updateTodo = async (req, res) => {
+    try {
+        const id = parseInt(req.params.id);
+        const { title, completed } = req.body;
+        const todo = await prisma.todo.findUnique({ where: { id } });
+        if (!todo) return res.status(404).json({ message: 'Todo not found' });
 
-    fs.writeFileSync(dataPath, JSON.stringify(todos, null, 2));
+        const data = {};
+        if (title !== undefined) data.title = title;
+        if (completed !== undefined) data.completed = completed === 'true' || completed === true;
+        if (req.file) {
+            // remove old image if exists
+            if (todo.image) {
+                const oldPath = path.join(uploadsDir, todo.image);
+                if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+            }
+            data.image = req.file.filename;
+        }
 
-    res.json({
-        message: "Todo deleted",
-        todo: deletedTodo[0]
-    });
+        const updated = await prisma.todo.update({ where: { id }, data });
+        res.json({ message: 'Todo updated', todo: updated });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error', error: err.message });
+    }
+};
+
+export const deleteTodo = async (req, res) => {
+    try {
+        const id = parseInt(req.params.id);
+        const todo = await prisma.todo.findUnique({ where: { id } });
+        if (!todo) return res.status(404).json({ message: 'Todo not found' });
+
+        if (todo.image) {
+            const p = path.join(uploadsDir, todo.image);
+            if (fs.existsSync(p)) fs.unlinkSync(p);
+        }
+
+        await prisma.todo.delete({ where: { id } });
+        res.json({ message: 'Todo deleted' });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error', error: err.message });
+    }
 };

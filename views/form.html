@@ -8,14 +8,46 @@
 <body>
     <h1>Tambah Tugas Baru</h1>
 
-    <form action="/api/todos" method="POST">
+    <form id="todoForm" enctype="multipart/form-data">
         <label for="title">Nama Tugas:</label>
         <input type="text" id="title" name="title" required>
+
+        <label for="image">Gambar (opsional):</label>
+        <input type="file" id="image" name="image" accept="image/*">
 
         <button type="submit">Tambah</button>
     </form>
 
     <br>
     <a href="/">Kembali ke Home</a>
+
+    <script>
+        document.getElementById("todoForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const form = document.getElementById("todoForm");
+            const formData = new FormData(form);
+
+            // Get selected user from localStorage
+            const userId = localStorage.getItem("selectedUserId");
+            if (!userId) {
+                alert("Silakan pilih user di home page terlebih dahulu!");
+                window.location.href = "/";
+                return;
+            }
+
+            formData.append("userId", userId);
+
+            const response = await fetch("/api/todos", {
+                method: "POST",
+                body: formData
+            });
+
+            if (response.ok) {
+                window.location.href = "/list";
+            } else {
+                console.error('Failed to add todo');
+            }
+        });
+    </script>
 </body>
 </html>

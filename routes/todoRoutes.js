@@ -1,11 +1,12 @@
-const express = require("express");
+import express from "express";
+import { getTodos, addTodo, updateTodo, deleteTodo } from "../controllers/todoController.js";
+import upload from "../middlewares/upload.js";
+
 const router = express.Router();
 
-const { getTodos, addTodo, updateTodo, deleteTodo } = require("../controllers/todoController");
-
 router.get("/todos", getTodos);
-router.post("/todos", addTodo);
-router.put("/todos/:id", updateTodo);
+router.post("/todos", upload.single('image'), addTodo);
+router.put("/todos/:id", upload.single('image'), updateTodo);
 router.delete("/todos/:id", deleteTodo);
 
-module.exports = router;
+export default router;

@@ -8,11 +8,65 @@
 <body>
     <h1>Welcome to To-Do List Mahasiswa</h1>
 
+    <div style="margin-bottom: 20px; border: 1px solid #ccc; padding: 15px; max-width: 300px; border-radius: 5px;">
+        <label for="userSelect" style="font-weight: bold;">Pilih User:</label>
+        <select id="userSelect" style="padding: 8px; font-size: 16px; width: 100%; margin-top: 10px;">
+            <option value="">-- Pilih User --</option>
+        </select>
+        <p id="selectedUser" style="margin-top: 10px; color: #666; font-size: 14px;"></p>
+    </div>
+
     <p>Pilih halaman:</p>
 
     <ul>
         <li><a href="/form">Tambah Tugas</a></li>
         <li><a href="/list">Lihat Daftar Tugas</a></li>
     </ul>
+
+    <script>
+        // Fetch users
+        fetch("/api/users")
+            .then(res => res.json())
+            .then(data => {
+                const userSelect = document.getElementById("userSelect");
+                data.users.forEach(user => {
+                    const option = document.createElement("option");
+                    option.value = user.id;
+                    option.textContent = user.name;
+                    userSelect.appendChild(option);
+                });
+
+                // Load saved user
+                const savedUserId = localStorage.getItem("selectedUserId");
+                if (savedUserId) {
+                    userSelect.value = savedUserId;
+                    updateSelectedUserDisplay();
+                }
+            })
+            .catch(err => console.log(err));
+
+        // Save selected user
+        document.getElementById("userSelect").addEventListener("change", (e) => {
+            const userId = e.target.value;
+            const userName = e.target.options[e.target.selectedIndex].text;
+            if (userId) {
+                localStorage.setItem("selectedUserId", userId);
+                localStorage.setItem("selectedUserName", userName);
+                updateSelectedUserDisplay();
+            }
+        });
+
+        function updateSelectedUserDisplay() {
+            const selectedUser = document.getElementById("selectedUser");
+            const userName = localStorage.getItem("selectedUserName");
+            if (userName && userName !== "-- Pilih User --") {
+                selectedUser.textContent = `Logged in as: ${userName}`;
+            } else {
+                selectedUser.textContent = "";
+            }
+        }
+
+        updateSelectedUserDisplay();
+    </script>
 </body>
 </html>

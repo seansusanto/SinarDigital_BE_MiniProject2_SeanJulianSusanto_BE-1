@@ -13,50 +13,154 @@
     <br>
     <a href="/">Kembali ke Home</a>
 
-    <ul id="todo-list"></ul>
-
 <script>
+let allTodos = [];
+
+// Check if user is selected
+const selectedUserId = localStorage.getItem("selectedUserId");
+const selectedUserName = localStorage.getItem("selectedUserName");
+
+if (!selectedUserId) {
+    alert("Silakan pilih user di home page terlebih dahulu!");
+    window.location.href = "/";
+}
+
+// Add user info heading
+if (selectedUserName) {
+    const heading = document.querySelector("h1");
+    heading.textContent += ` - ${selectedUserName}`;
+}
+
+// Fetch todos
 fetch("/api/todos")
     .then(res => res.json())
     .then(data => {
-        const list = document.getElementById("todo-list");
-
-        data.todos.forEach(todo => {
-            const li = document.createElement("li");
-
-            const span = document.createElement("span");
-            span.textContent = todo.title;
-            if (todo.completed) {
-                span.style.textDecoration = "line-through";
-            }
-
-            const doneBtn = document.createElement("button");
-            doneBtn.textContent = todo.completed ? "Undo" : "Done";
-            doneBtn.style.marginLeft = "10px";
-
-            doneBtn.onclick = () => {
-                const newStatus = !todo.completed;
-
-                fetch(`/api/todos/${todo.id}`, {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ completed: newStatus })
-                })
-                .then(res => res.json())
-                .then(updatedTodo => {
-                    todo.completed = updatedTodo.todo.completed;
-                    span.style.textDecoration = todo.completed ? "line-through" : "none";
-                    doneBtn.textContent = todo.completed ? "Undo" : "Done";
-                })
-                .catch(err => console.log(err));
-            };
-
-            li.appendChild(span);
-            li.appendChild(doneBtn);
-            list.appendChild(li);
-        });
+        allTodos = data.todos || [];
+        // Filter todos for selected user only
+        const userTodos = allTodos.filter(todo => todo.userId == selectedUserId);
+        renderTodos(userTodos);
     })
     .catch(err => console.log(err));
+
+function renderTodos(todos) {
+    const list = document.getElementById("todo-list");
+    list.innerHTML = "";
+
+    if (todos.length === 0) {
+        const emptyMessage = document.createElement("li");
+        emptyMessage.textContent = "To-Do list empty";
+        emptyMessage.style.fontStyle = "italic";
+        emptyMessage.style.color = "gray";
+        list.appendChild(emptyMessage);
+        return;
+    }
+
+    todos.forEach(todo => {
+        const li = document.createElement("li");
+
+        const span = document.createElement("span");
+        span.textContent = todo.title;
+        if (todo.completed) span.style.textDecoration = "line-through";
+
+        const doneBtn = document.createElement("button");
+        doneBtn.textContent = todo.completed ? "Undo" : "Done";
+        doneBtn.style.marginLeft = "10px";
+
+        doneBtn.onclick = () => {
+            const newStatus = !todo.completed;
+
+            fetch(`/api/todos/${todo.id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ completed: newStatus })
+            })
+            .then(res => res.json())
+            .then(updatedTodo => {
+                todo.completed = updatedTodo.todo.completed;
+                span.style.textDecoration = todo.completed ? "line-through" : "none";
+                doneBtn.textContent = todo.completed ? "Undo" : "Done";
+            })
+            .catch(err => console.log(err));
+        };
+
+        const changeImageBtn = document.createElement("button");
+        changeImageBtn.textContent = "Change Image";
+        changeImageBtn.style.marginLeft = "10px";
+
+        changeImageBtn.onclick = () => {
+            const fileInput = document.createElement('input');
+            fileInput.type = 'file';
+            fileInput.accept = 'image/*';
+            fileInput.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const formData = new FormData();
+                formData.append('image', file);
+
+                try {
+                    const response = await fetch(`/api/todos/${todo.id}`, {
+                        method: "PUT",
+                        body: formData
+                    });
+                    const result = await response.json();
+                    if (response.ok) {
+                        todo.image = result.todo.image;
+                        if (img) {
+                            img.src = `/uploads/${todo.image}`;
+                        } else {
+                            const newImg = document.createElement('img');
+                            newImg.src = `/uploads/${todo.image}`;
+                            newImg.style.maxWidth = '300px';
+                            newImg.style.height = 'auto';
+                            newImg.style.display = 'block';
+                            newImg.style.marginBottom = '10px';
+                            newImg.style.borderRadius = '8px';
+                            li.insertBefore(newImg, span);
+                            img = newImg;
+                        }
+                    }
+                } catch (err) {
+                    console.log(err);
+                }
+            };
+            fileInput.click();
+        };
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = "Delete";
+        deleteBtn.style.marginLeft = "10px";
+
+        deleteBtn.onclick = () => {
+            fetch(`/api/todos/${todo.id}`, {
+                method: "DELETE"
+            })
+            .then(res => res.json())
+            .then(() => {
+                li.remove();
+            })
+            .catch(err => console.log(err));
+        };
+
+        let img = null;
+        if (todo.image) {
+            img = document.createElement('img');
+            img.src = `/uploads/${todo.image}`;
+            img.style.maxWidth = '300px';
+            img.style.height = 'auto';
+            img.style.display = 'block';
+            img.style.marginBottom = '10px';
+            img.style.borderRadius = '8px';
+            li.appendChild(img);
+        }
+
+        li.appendChild(span);
+        li.appendChild(doneBtn);
+        li.appendChild(changeImageBtn);
+        li.appendChild(deleteBtn);
+        list.appendChild(li);
+    });
+}
 </script>
 </body>
 </html>
